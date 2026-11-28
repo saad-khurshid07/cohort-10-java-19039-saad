@@ -135,7 +135,8 @@ public class GlobalExceptionHandler {
         public ResponseEntity<ApiError> handleUnsupportedMediaType(
                         HttpMediaTypeNotSupportedException ex, HttpServletRequest request) {
                 return build(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "UNSUPPORTED_MEDIA_TYPE",
-                                "Content type is not supported. Use application/json.", request, null);
+                                "Content type is not supported. Please check the API documentation for the media types this endpoint accepts.",
+                                request, null);
         }
 
         @ExceptionHandler(Exception.class)
