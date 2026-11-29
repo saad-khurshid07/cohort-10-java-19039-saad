@@ -79,6 +79,13 @@ public class ContactServiceImpl implements ContactService {
         Contact contact = contactRepository.findByIdAndUserId(contactId, userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Contact not found with id: " + contactId));
 
+        // Phase 1: demote existing primaries and flush, so no stale primary
+        // remains in the DB when Hibernate inserts a new primary row.
+        contact.getEmails().forEach(e -> e.setPrimary(false));
+        contact.getPhoneNumbers().forEach(p -> p.setPrimary(false));
+        contactRepository.saveAndFlush(contact);
+
+        // Phase 2: apply the requested state
         contactMapper.updateEntity(contact, request);
         Contact updated = contactRepository.save(contact);
         log.info("Contact updated: contactId={} userId={}", updated.getId(), userId);
