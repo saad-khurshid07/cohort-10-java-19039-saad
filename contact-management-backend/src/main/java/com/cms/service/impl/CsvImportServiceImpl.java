@@ -184,8 +184,10 @@ public class CsvImportServiceImpl implements CsvImportService {
                     if (!birthdayRaw.isBlank()) {
                         try {
                             contact.setBirthday(LocalDate.parse(birthdayRaw.trim()));
-                        } catch (Exception e) {
-                            // Ignored or lenient parse
+                        } catch (java.time.format.DateTimeParseException e) {
+                            errors.add(new CsvImportSummaryResponse.RowErrorDetail(rowNumber,
+                                    "Invalid birthday '" + birthdayRaw + "'. Use format YYYY-MM-DD."));
+                            continue;
                         }
                     }
 
