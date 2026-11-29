@@ -16,13 +16,19 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.dao.DataAccessException;
+import org.springframework.web.servlet.HandlerExceptionResolver;
 
 /**
  * Authenticates requests carrying {@code Authorization: Bearer <access token>}.
- * An invalid token never throws here; the request simply stays unauthenticated and the
- * {@link RestAuthEntryPoint} reports why via the {@link #AUTH_ERROR_ATTRIBUTE} request attribute.
+ * An invalid token never throws here; the request simply stays unauthenticated
+ * and the
+ * {@link RestAuthEntryPoint} reports why via the {@link #AUTH_ERROR_ATTRIBUTE}
+ * request attribute.
  *
- * <p>Not a Spring bean on purpose: it is created inside the security filter chain so the servlet
+ * <p>
+ * Not a Spring bean on purpose: it is created inside the security filter chain
+ * so the servlet
  * container does not register it a second time.
  */
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
@@ -36,10 +42,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
     private final UserRepository userRepository;
+    private final HandlerExceptionResolver exceptionResolver;
 
-    public JwtAuthenticationFilter(JwtService jwtService, UserRepository userRepository) {
+    public JwtAuthenticationFilter(JwtService jwtService, UserRepository userRepository,
+            HandlerExceptionResolver exceptionResolver) {
         this.jwtService = jwtService;
         this.userRepository = userRepository;
+        this.exceptionResolver = exceptionResolver;
     }
 
     @Override
@@ -48,7 +57,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         String header = request.getHeader("Authorization");
         if (header != null && header.startsWith(BEARER_PREFIX)
                 && SecurityContextHolder.getContext().getAuthentication() == null) {
-            authenticate(request, header.substring(BEARER_PREFIX.length()).trim());
+            try {
+                authenticate(request, header.substring(BEARER_PREFIX.length()).trim());
+            } catch (DataAccessException e) {
+                log.error("Database failure while authenticating access token", e);
+                SecurityContextHolder.clearContext();
+                exceptionResolver.resolveException(request, response, null, e);
+                return;
+            }
         }
         chain.doFilter(request, response);
     }
