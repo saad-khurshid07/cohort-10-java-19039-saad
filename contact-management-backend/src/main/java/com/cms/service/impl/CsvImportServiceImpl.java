@@ -36,6 +36,19 @@ import org.springframework.web.multipart.MultipartFile;
 @Service
 public class CsvImportServiceImpl implements CsvImportService {
 
+    private record NameCompanyKey(String firstName, String lastName, String company) {
+        static NameCompanyKey of(String firstName, String lastName, String company) {
+            return new NameCompanyKey(
+                    normalize(firstName),
+                    normalize(lastName),
+                    normalize(company));
+        }
+
+        private static String normalize(String value) {
+            return value == null ? "" : value.trim().toLowerCase(java.util.Locale.ROOT);
+        }
+    }
+
     private static final Logger log = LoggerFactory.getLogger(CsvImportServiceImpl.class);
     private static final int MAX_ROWS = 5000;
 
@@ -69,12 +82,11 @@ public class CsvImportServiceImpl implements CsvImportService {
         List<Contact> existingContacts = contactRepository
                 .findAll((root, query, cb) -> cb.equal(root.get("user").get("id"), userId));
         Set<String> existingEmails = new HashSet<>();
-        Set<String> existingNameCompany = new HashSet<>();
+        Set<NameCompanyKey> existingNameCompany = new HashSet<>();
 
         for (Contact c : existingContacts) {
             c.getEmails().forEach(e -> existingEmails.add(e.getEmail().toLowerCase()));
-            String key = (c.getFirstName() + "|" + c.getLastName() + "|"
-                    + (c.getCompany() != null ? c.getCompany() : "")).toLowerCase();
+            NameCompanyKey key = NameCompanyKey.of(c.getFirstName(), c.getLastName(), c.getCompany());
             existingNameCompany.add(key);
         }
 
@@ -133,8 +145,7 @@ public class CsvImportServiceImpl implements CsvImportService {
                     String notes = getColumn(record, "Notes", "notes");
 
                     // Duplicate check
-                    String nameCompanyKey = (firstName + "|" + lastName + "|" + (company != null ? company : ""))
-                            .toLowerCase();
+                    NameCompanyKey nameCompanyKey = NameCompanyKey.of(firstName, lastName, company);
                     boolean isDuplicate = existingNameCompany.contains(nameCompanyKey);
 
                     String normalizedPrimaryEmail = null;
