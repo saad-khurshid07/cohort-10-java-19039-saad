@@ -87,7 +87,7 @@ public class ContactServiceImpl implements ContactService {
 
         // Phase 2: apply the requested state
         contactMapper.updateEntity(contact, request);
-        Contact updated = contactRepository.save(contact);
+        Contact updated = contactRepository.saveAndFlush(contact);
         log.info("Contact updated: contactId={} userId={}", updated.getId(), userId);
 
         return contactMapper.toDetail(updated);
