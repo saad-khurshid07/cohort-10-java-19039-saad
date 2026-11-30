@@ -224,7 +224,7 @@ public class CsvImportServiceImpl implements CsvImportService {
                     Set<String> seenPhones = new HashSet<>();
                     boolean hasPrimaryPhone = false;
                     if (!primaryPhoneRaw.isBlank()) {
-                        String normalizedPhone = PhoneNormalizer.normalize(primaryPhoneRaw);
+                        String normalizedPhone = PhoneNormalizer.normalize(decodeCsvText(primaryPhoneRaw));
                         contact.addPhoneNumber(new ContactPhoneNumber(normalizedPhone, PhoneLabel.WORK, true));
                         seenPhones.add(normalizedPhone.toLowerCase(Locale.ROOT));
                         hasPrimaryPhone = true;
@@ -233,7 +233,7 @@ public class CsvImportServiceImpl implements CsvImportService {
                     if (!secondaryPhonesRaw.isBlank()) {
                         String[] parts = secondaryPhonesRaw.split("[;,]");
                         for (String part : parts) {
-                            String trimmed = part.trim();
+                            String trimmed = decodeCsvText(part);
                             if (trimmed.isBlank()) {
                                 continue;
                             }
@@ -296,5 +296,17 @@ public class CsvImportServiceImpl implements CsvImportService {
             return "";
         }
         return value.replace("\uFEFF", "").trim().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
+    }
+
+    private String decodeCsvText(String value) {
+        if (value == null) {
+            return "";
+        }
+        String trimmed = value.trim();
+        if (trimmed.length() > 1 && trimmed.charAt(0) == '\''
+                && "=+-@".indexOf(trimmed.charAt(1)) >= 0) {
+            return trimmed.substring(1);
+        }
+        return trimmed;
     }
 }
