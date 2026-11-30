@@ -52,6 +52,17 @@ public class CsvImportServiceImpl implements CsvImportService {
     private static final Logger log = LoggerFactory.getLogger(CsvImportServiceImpl.class);
     private static final int MAX_ROWS = 5000;
 
+    private static final int FIRST_NAME_MAX = 100;
+    private static final int LAST_NAME_MAX = 100;
+    private static final int TITLE_MAX = 100;
+    private static final int COMPANY_MAX = 150;
+    private static final int JOB_POSITION_MAX = 100;
+    private static final int ADDRESS_MAX = 255;
+    private static final int CITY_MAX = 100;
+    private static final int STATE_MAX = 100;
+    private static final int COUNTRY_MAX = 100;
+    private static final int POSTAL_CODE_MAX = 20;
+
     private final ContactRepository contactRepository;
     private final UserRepository userRepository;
 
@@ -143,6 +154,25 @@ public class CsvImportServiceImpl implements CsvImportService {
                     String postalCode = getColumn(record, "Postal Code", "PostalCode", "postal_code");
                     String birthdayRaw = getColumn(record, "Birthday", "birthday");
                     String notes = getColumn(record, "Notes", "notes");
+
+                    String lengthError = java.util.stream.Stream.of(
+                            checkLength("First Name", firstName, FIRST_NAME_MAX),
+                            checkLength("Last Name", lastName, LAST_NAME_MAX),
+                            checkLength("Title", title, TITLE_MAX),
+                            checkLength("Company", company, COMPANY_MAX),
+                            checkLength("Job Position", jobPosition, JOB_POSITION_MAX),
+                            checkLength("Address", address, ADDRESS_MAX),
+                            checkLength("City", city, CITY_MAX),
+                            checkLength("State", state, STATE_MAX),
+                            checkLength("Country", country, COUNTRY_MAX),
+                            checkLength("Postal Code", postalCode, POSTAL_CODE_MAX))
+                            .filter(java.util.Objects::nonNull)
+                            .findFirst()
+                            .orElse(null);
+                    if (lengthError != null) {
+                        errors.add(new CsvImportSummaryResponse.RowErrorDetail(rowNumber, lengthError));
+                        continue;
+                    }
 
                     // Duplicate check
                     NameCompanyKey nameCompanyKey = NameCompanyKey.of(firstName, lastName, company);
@@ -308,5 +338,11 @@ public class CsvImportServiceImpl implements CsvImportService {
             return trimmed.substring(1);
         }
         return trimmed;
+    }
+
+    private String checkLength(String field, String value, int max) {
+        return value != null && value.length() > max
+                ? field + " exceeds the maximum length of " + max + " characters."
+                : null;
     }
 }
