@@ -67,4 +67,15 @@ class RefreshTokenRepositoryTest extends AbstractSqlServerTest {
         assertThat(refreshTokenRepository.findByTokenHash("d".repeat(64)).orElseThrow().isRevoked()).isTrue();
         assertThat(refreshTokenRepository.findByTokenHash("e".repeat(64)).orElseThrow().isRevoked()).isFalse();
     }
+
+    @Test
+    void revokeIfActive_succeedsOnceThenReturnsZero() {
+        User user = savedUser("rt4@example.com", "+20000000004");
+        RefreshToken token = savedToken(user.getId(), "f".repeat(64));
+
+        assertThat(refreshTokenRepository.revokeIfActive(token.getId())).isEqualTo(1);
+        assertThat(refreshTokenRepository.revokeIfActive(token.getId())).isEqualTo(0);
+        assertThat(refreshTokenRepository.findByTokenHash("f".repeat(64)).orElseThrow().isRevoked()).isTrue();
+    }
+
 }

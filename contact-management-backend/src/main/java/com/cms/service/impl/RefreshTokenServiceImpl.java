@@ -63,9 +63,15 @@ public class RefreshTokenServiceImpl implements RefreshTokenService {
             log.info("Expired refresh token presented: userId={}", token.getUserId());
             throw new UnauthorizedException(INVALID_CODE, INVALID_MESSAGE);
         }
-        token.setRevoked(true);
-        repository.save(token);
-        return token.getUserId();
+
+        Long userId = token.getUserId();
+        int updated = repository.revokeIfActive(token.getId());
+        if (updated == 0) {
+            // Another concurrent request consumed this token first
+            log.warn("Refresh token already consumed by a concurrent request: userId={}", userId);
+            throw new UnauthorizedException(INVALID_CODE, INVALID_MESSAGE);
+        }
+        return userId;
     }
 
     @Override
