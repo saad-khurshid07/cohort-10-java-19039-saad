@@ -11,9 +11,11 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
+import org.hibernate.annotations.DynamicUpdate;
 
 @Entity
 @Table(name = "users")
+@DynamicUpdate
 public class User {
 
     @Id
@@ -35,7 +37,10 @@ public class User {
     @Column(name = "password_hash", nullable = false, length = 100)
     private String passwordHash;
 
-    /** Incremented to invalidate every outstanding access token (e.g. after a password change). */
+    /**
+     * Incremented to invalidate every outstanding access token (e.g. after a
+     * password change).
+     */
     @Column(name = "token_version", nullable = false)
     private int tokenVersion;
 
