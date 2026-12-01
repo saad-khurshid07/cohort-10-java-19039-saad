@@ -12,6 +12,7 @@ import com.cms.config.JwtProperties;
 import com.cms.entity.RefreshToken;
 import com.cms.exception.UnauthorizedException;
 import com.cms.repository.RefreshTokenRepository;
+import com.cms.repository.UserRepository;
 import com.cms.service.impl.RefreshTokenServiceImpl;
 import com.cms.util.HashUtil;
 import java.time.Clock;
@@ -25,12 +26,14 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import com.cms.entity.User;
 
 @ExtendWith(MockitoExtension.class)
 class RefreshTokenServiceImplTest {
-
     private static final Instant NOW = Instant.parse("2025-03-01T12:00:00Z");
 
+    @Mock
+    private UserRepository userRepository;
     @Mock
     private RefreshTokenRepository repository;
 
@@ -39,7 +42,7 @@ class RefreshTokenServiceImplTest {
     @BeforeEach
     void setUp() {
         service = new RefreshTokenServiceImpl(repository, new JwtProperties("unused", 15, 7),
-                Clock.fixed(NOW, ZoneOffset.UTC));
+                Clock.fixed(NOW, ZoneOffset.UTC), userRepository);
     }
 
     @Test
@@ -65,12 +68,13 @@ class RefreshTokenServiceImplTest {
     void consume_validToken_revokesItAndReturnsOwner() {
         RefreshToken token = new RefreshToken(9L, HashUtil.sha256Hex("raw"), NOW.plusSeconds(60));
         when(repository.findByTokenHash(HashUtil.sha256Hex("raw"))).thenReturn(Optional.of(token));
-
+        when(userRepository.findByIdForUpdate(9L)).thenReturn(Optional.of(new User()));
+        when(repository.revokeIfActive(any())).thenReturn(1);
         Long userId = service.consume("raw");
 
         assertThat(userId).isEqualTo(9L);
-        assertThat(token.isRevoked()).isTrue();
-        verify(repository).save(token);
+        verify(repository).revokeIfActive(any());
+
     }
 
     @Test
@@ -87,7 +91,7 @@ class RefreshTokenServiceImplTest {
         RefreshToken token = new RefreshToken(9L, HashUtil.sha256Hex("stolen"), NOW.plusSeconds(60));
         token.setRevoked(true);
         when(repository.findByTokenHash(HashUtil.sha256Hex("stolen"))).thenReturn(Optional.of(token));
-
+        when(userRepository.findByIdForUpdate(any())).thenReturn(Optional.of(new User()));
         assertThatThrownBy(() -> service.consume("stolen")).isInstanceOf(UnauthorizedException.class);
 
         verify(repository).revokeAllByUserId(9L);
@@ -97,7 +101,7 @@ class RefreshTokenServiceImplTest {
     void consume_expiredToken_isUnauthorizedAndNotRotated() {
         RefreshToken token = new RefreshToken(9L, HashUtil.sha256Hex("old"), NOW.minusSeconds(1));
         when(repository.findByTokenHash(HashUtil.sha256Hex("old"))).thenReturn(Optional.of(token));
-
+        when(userRepository.findByIdForUpdate(any())).thenReturn(Optional.of(new User()));
         assertThatThrownBy(() -> service.consume("old")).isInstanceOf(UnauthorizedException.class);
 
         verify(repository, never()).revokeAllByUserId(any());

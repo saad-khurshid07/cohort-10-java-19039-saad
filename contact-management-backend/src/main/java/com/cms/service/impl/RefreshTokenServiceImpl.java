@@ -16,6 +16,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.cms.repository.UserRepository;
 
 @Service
 public class RefreshTokenServiceImpl implements RefreshTokenService {
@@ -29,10 +30,13 @@ public class RefreshTokenServiceImpl implements RefreshTokenService {
     private final Clock clock;
     private final Duration refreshTtl;
     private final SecureRandom secureRandom = new SecureRandom();
+    private final UserRepository userRepository;
 
-    public RefreshTokenServiceImpl(RefreshTokenRepository repository, JwtProperties properties, Clock clock) {
+    public RefreshTokenServiceImpl(RefreshTokenRepository repository, JwtProperties properties, Clock clock,
+            UserRepository userRepository) {
         this.repository = repository;
         this.clock = clock;
+        this.userRepository = userRepository;
         this.refreshTtl = Duration.ofDays(properties.refreshTtlDays());
     }
 
@@ -51,6 +55,9 @@ public class RefreshTokenServiceImpl implements RefreshTokenService {
     @Transactional(noRollbackFor = UnauthorizedException.class)
     public Long consume(String rawToken) {
         RefreshToken token = repository.findByTokenHash(HashUtil.sha256Hex(rawToken))
+                .orElseThrow(() -> new UnauthorizedException(INVALID_CODE, INVALID_MESSAGE));
+
+        userRepository.findByIdForUpdate(token.getUserId())
                 .orElseThrow(() -> new UnauthorizedException(INVALID_CODE, INVALID_MESSAGE));
 
         if (token.isRevoked()) {

@@ -50,7 +50,7 @@ class UserServiceImplTest {
     void updateProfile_updatesUserDetails() {
         Long userId = 1L;
         User user = TestData.user(userId, "test@example.com", "+15551234567", "hash");
-        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.of(user));
         when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         UpdateProfileRequest request = new UpdateProfileRequest("Jane", "Smith", "+15559998888");
@@ -65,7 +65,7 @@ class UserServiceImplTest {
     void updateProfile_whenPhoneConflict_throwsDuplicateResource() {
         Long userId = 1L;
         User user = TestData.user(userId, "test@example.com", "+15551234567", "hash");
-        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.of(user));
         when(userRepository.existsByPhone("+15559998888")).thenReturn(true);
 
         UpdateProfileRequest request = new UpdateProfileRequest("Jane", "Smith", "+15559998888");
@@ -78,7 +78,7 @@ class UserServiceImplTest {
     void changePassword_success_updatesHashAndIncrementsTokenVersion() {
         Long userId = 1L;
         User user = TestData.user(userId, "test@example.com", "+15551234567", "oldHash");
-        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("oldPass", "oldHash")).thenReturn(true);
         when(passwordEncoder.encode("NewStr0ng!Pass")).thenReturn("newHash");
 
@@ -96,7 +96,7 @@ class UserServiceImplTest {
     void changePassword_withWrongCurrentPassword_throwsInvalidCredentials() {
         Long userId = 1L;
         User user = TestData.user(userId, "test@example.com", "+15551234567", "oldHash");
-        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        when(userRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("wrongPass", "oldHash")).thenReturn(false);
 
         ChangePasswordRequest request = new ChangePasswordRequest("wrongPass", "NewStr0ng!Pass", "NewStr0ng!Pass");
@@ -109,7 +109,7 @@ class UserServiceImplTest {
     void changePassword_withMismatchedConfirmPassword_throwsValidationException() {
         Long userId = 1L;
         User user = TestData.user(userId, "test@example.com", "+15551234567", "oldHash");
-        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        when(userRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("oldPass", "oldHash")).thenReturn(true);
 
         ChangePasswordRequest request = new ChangePasswordRequest("oldPass", "NewStr0ng!Pass", "DifferentPass!");
